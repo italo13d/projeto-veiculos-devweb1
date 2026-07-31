@@ -1,8 +1,6 @@
 -- Script de Criação e Inicialização do Banco de Dados - AutoPonto
 -- Projeto Final de Desenvolvimento WEB I - UFU
 
-CREATE DATABASE IF NOT EXISTS autoponto CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE autoponto;
 
 -- Exclusão de tabelas caso já existam (ordem respeitando as foreign keys)
 DROP TABLE IF EXISTS interesse;
