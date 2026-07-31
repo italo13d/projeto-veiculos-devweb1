@@ -4,12 +4,24 @@ class Conexao {
 
     public static function getConexao(): PDO {
         if (self::$instance === null) {
-            $host = '127.0.0.1';
-            $db   = 'autoponto';
-            $user = 'root';
-            $pass = '';
-            $charset = 'utf8mb4';
+            $isLocal = isset($_SERVER['HTTP_HOST']) && (
+                str_contains($_SERVER['HTTP_HOST'], 'localhost') ||
+                str_contains($_SERVER['HTTP_HOST'], '127.0.0.1')
+            );
 
+            if ($isLocal) {
+                $host = '127.0.0.1';
+                $db   = 'autoponto';
+                $user = 'root';
+                $pass = '';
+            } else {
+                $host = 'sql309.infinityfree.com';
+                $db   = 'if0_42542681_autoponto';
+                $user = 'if0_42542681';
+                $pass = 'UFU12345';
+            }
+
+            $charset = 'utf8mb4';
             $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
             $options = [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -20,7 +32,6 @@ class Conexao {
             try {
                 self::$instance = new PDO($dsn, $user, $pass, $options);
             } catch (PDOException $e) {
-                // Em caso de falha de conexão no ambiente local, retorna erro formatado em JSON
                 header('Content-Type: application/json; charset=utf-8');
                 http_response_code(500);
                 echo json_encode(['sucesso' => false, 'erro' => 'Falha de conexão com o Banco de Dados: ' . $e->getMessage()]);
