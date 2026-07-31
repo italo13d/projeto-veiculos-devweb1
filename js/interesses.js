@@ -1,70 +1,119 @@
-/*
- * interesses.js
- * Protege a página e lista os interesses recebidos para um anúncio
- * específico (identificado pelo ?id= na URL), permitindo excluí-los.
- */
-
 let ID_ANUNCIO_ATUAL = null;
 
 document.addEventListener('DOMContentLoaded', async () => {
-    await inicializarDados();
-    protegerPagina();
+    await protegerPagina();
 
-    document.getElementById('link-logoff').addEventListener('click', (evento) => {
-        evento.preventDefault();
-        fazerLogoff();
-    });
+    const btnLogoff = document.getElementById('link-logoff');
+    if (btnLogoff) {
+        btnLogoff.addEventListener('click', (evento) => {
+            evento.preventDefault();
+            fazerLogoff();
+        });
+    }
 
     const parametros = new URLSearchParams(window.location.search);
     ID_ANUNCIO_ATUAL = parseInt(parametros.get('id'), 10);
 
-    const veiculo = getVeiculos().find(v => v.id === ID_ANUNCIO_ATUAL);
-    if (veiculo) {
-        document.getElementById('titulo-interesses').textContent =
-            `Interesses recebidos - ${veiculo.marca} ${veiculo.modelo} ${veiculo.ano}`;
+    if (ID_ANUNCIO_ATUAL > 0) {
+        await carregarInfoAnuncio(ID_ANUNCIO_ATUAL);
+        await renderizarInteresses();
+    } else {
+        document.getElementById('titulo-interesses').textContent = 'Anúncio inválido.';
     }
-
-    renderizarInteresses();
 });
 
-function renderizarInteresses() {
+async function carregarInfoAnuncio(id) {
+    try {
+        const resposta = await fetch(CAMINHO_BASE + 'php/api/detalhe-anuncio.php?id=' + id);
+        const res = await resposta.json();
+        if (res.sucesso && res.anuncio) {
+            document.getElementById('titulo-interesses').textContent =
+                `Interesses recebidos - ${res.anuncio.marca} ${res.anuncio.modelo} ${res.anuncio.ano}`;
+        }
+    } catch (e) {
+        console.error('Erro ao carregar título do anúncio:', e);
+    }
+}
+
+async function renderizarInteresses() {
     const corpoTabela = document.getElementById('corpo-tabela-interesses');
     const mensagemVazio = document.getElementById('mensagem-vazio');
 
-    const interessesDoAnuncio = getInteresses().filter(i => i.idAnuncio === ID_ANUNCIO_ATUAL);
-
     corpoTabela.innerHTML = '';
 
-    if (interessesDoAnuncio.length === 0) {
+    try {
+        const resposta = await fetch(CAMINHO_BASE + 'php/api/interesses-anuncio.php?idAnuncio=' + ID_ANUNCIO_ATUAL);
+        const res = await resposta.json();
+
+        if (res.sucesso && Array.isArray(res.interesses)) {
+            const lista = res.interesses;
+
+            if (lista.length === 0) {
+                mensagemVazio.style.display = 'block';
+                return;
+            }
+            mensagemVazio.style.display = 'none';
+
+            lista.forEach(interesse => {
+                const linha = document.createElement('tr');
+
+                const tdNome = document.createElement('td');
+                tdNome.textContent = interesse.nome;
+
+                const tdTel = document.createElement('td');
+                tdTel.textContent = interesse.telefone;
+
+                const tdMsg = document.createElement('td');
+                tdMsg.textContent = interesse.mensagem;
+
+                const tdAcoes = document.createElement('td');
+                tdAcoes.className = 'acoes-tabela';
+
+                const btnExcluir = document.createElement('button');
+                btnExcluir.type = 'button';
+                btnExcluir.className = 'btn-excluir';
+                btnExcluir.textContent = 'Excluir';
+                btnExcluir.addEventListener('click', () => excluirInteresse(interesse.id));
+
+                tdAcoes.appendChild(btnExcluir);
+
+                linha.appendChild(tdNome);
+                linha.appendChild(tdTel);
+                linha.appendChild(tdMsg);
+                linha.appendChild(tdAcoes);
+
+                corpoTabela.appendChild(linha);
+            });
+        } else {
+            mensagemVazio.style.display = 'block';
+        }
+    } catch (e) {
+        console.error('Erro ao buscar interesses:', e);
+        mensagemVazio.textContent = 'Erro ao carregar mensagens de interesse.';
         mensagemVazio.style.display = 'block';
-        return;
     }
-    mensagemVazio.style.display = 'none';
-
-    interessesDoAnuncio.forEach(interesse => {
-        const linha = document.createElement('tr');
-        linha.innerHTML = `
-            <td>${interesse.nome}</td>
-            <td>${interesse.telefone}</td>
-            <td>${interesse.mensagem}</td>
-            <td class="acoes-tabela">
-                <button type="button" class="btn-excluir" data-id="${interesse.id}">Excluir</button>
-            </td>
-        `;
-        corpoTabela.appendChild(linha);
-    });
-
-    corpoTabela.querySelectorAll('.btn-excluir').forEach(botao => {
-        botao.addEventListener('click', () => excluirInteresse(parseInt(botao.dataset.id, 10)));
-    });
 }
 
-function excluirInteresse(id) {
+async function excluirInteresse(id) {
     const confirmar = confirm('Tem certeza que deseja excluir esta mensagem de interesse?');
     if (!confirmar) return;
 
-    const interesses = getInteresses().filter(i => i.id !== id);
-    salvarInteresses(interesses);
+    try {
+        const resposta = await fetch(CAMINHO_BASE + 'php/api/excluir-interesse.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+        });
 
-    renderizarInteresses();
+        const res = await resposta.json();
+
+        if (res.sucesso) {
+            await renderizarInteresses();
+        } else {
+            alert(res.erro || 'Erro ao excluir mensagem.');
+        }
+    } catch (e) {
+        console.error('Erro ao excluir interesse:', e);
+        alert('Erro ao se comunicar com o servidor.');
+    }
 }

@@ -1,14 +1,8 @@
-/*
- * cadastro.js
- * Valida e processa o formulário de cadastro de novo usuário/anunciante.
- */
-
-document.addEventListener('DOMContentLoaded', async () => {
-    await inicializarDados();
+document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('form-cadastro').addEventListener('submit', processarCadastro);
 });
 
-function processarCadastro(evento) {
+async function processarCadastro(evento) {
     evento.preventDefault();
 
     const nome = document.getElementById('nome').value;
@@ -37,13 +31,7 @@ function processarCadastro(evento) {
         mostrarErro('email', 'Informe um e-mail válido.');
         valido = false;
     } else {
-        const usuarios = getUsuarios();
-        if (usuarios.some(u => u.email === email.trim())) {
-            mostrarErro('email', 'Já existe uma conta com esse e-mail.');
-            valido = false;
-        } else {
-            limparErro('email');
-        }
+        limparErro('email');
     }
 
     if (senha.length < 6) {
@@ -62,21 +50,36 @@ function processarCadastro(evento) {
 
     if (!valido) return;
 
-    const usuarios = getUsuarios();
-    usuarios.push({
-        id: proximoId(usuarios),
-        nome: nome.trim(),
-        cpf: cpf.replace(/\D/g, ''),
-        email: email.trim(),
-        senha: senha,
-        telefone: telefone.trim()
-    });
-    salvarUsuarios(usuarios);
+    const mensagemEnvio = document.getElementById('mensagem-envio');
+    mensagemEnvio.innerHTML = '';
 
-    document.getElementById('mensagem-envio').innerHTML =
-        '<p class="mensagem-sucesso">Cadastro realizado com sucesso! Redirecionando para o login...</p>';
+    try {
+        const resposta = await fetch(CAMINHO_BASE + 'php/api/cadastro.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                nome: nome.trim(),
+                cpf: cpf.trim(),
+                email: email.trim(),
+                senha: senha,
+                telefone: telefone.trim()
+            })
+        });
 
-    setTimeout(() => {
-        window.location.href = CAMINHO_BASE + 'login.html';
-    }, 1500);
+        const res = await resposta.json();
+
+        if (res.sucesso) {
+            mensagemEnvio.innerHTML =
+                '<p class="mensagem-sucesso">Cadastro realizado com sucesso! Redirecionando para o login...</p>';
+
+            setTimeout(() => {
+                window.location.href = CAMINHO_BASE + 'login.html';
+            }, 1500);
+        } else {
+            mensagemEnvio.innerHTML = `<p class="mensagem-erro-login">${res.erro || 'Erro ao realizar cadastro.'}</p>`;
+        }
+    } catch (e) {
+        console.error('Erro na requisição de cadastro:', e);
+        mensagemEnvio.innerHTML = '<p class="mensagem-erro-login">Erro ao se comunicar com o servidor.</p>';
+    }
 }

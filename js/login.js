@@ -1,15 +1,8 @@
-/*
- * login.js
- * Valida o formulário de login e confere as credenciais contra os
- * usuários cadastrados (simulados via localStorage / auth.js).
- */
-
-document.addEventListener('DOMContentLoaded', async () => {
-    await inicializarDados();
+document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('form-login').addEventListener('submit', processarLogin);
 });
 
-function processarLogin(evento) {
+async function processarLogin(evento) {
     evento.preventDefault();
 
     const email = document.getElementById('email').value;
@@ -33,12 +26,28 @@ function processarLogin(evento) {
 
     if (!valido) return;
 
-    const sucesso = fazerLogin(email.trim(), senha);
+    const mensagemEnvio = document.getElementById('mensagem-envio');
+    mensagemEnvio.innerHTML = '';
 
-    if (sucesso) {
-        window.location.href = CAMINHO_BASE + 'restrita/dashboard.html';
-    } else {
-        document.getElementById('mensagem-envio').innerHTML =
-            '<p class="mensagem-erro-login">E-mail ou senha incorretos.</p>';
+    try {
+        const resposta = await fetch(CAMINHO_BASE + 'php/api/login.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email: email.trim(),
+                senha: senha
+            })
+        });
+
+        const res = await resposta.json();
+
+        if (res.sucesso) {
+            window.location.href = CAMINHO_BASE + 'restrita/dashboard.html';
+        } else {
+            mensagemEnvio.innerHTML = `<p class="mensagem-erro-login">${res.erro || 'E-mail ou senha incorretos.'}</p>`;
+        }
+    } catch (e) {
+        console.error('Erro no login:', e);
+        mensagemEnvio.innerHTML = '<p class="mensagem-erro-login">Erro ao se comunicar com o servidor.</p>';
     }
 }

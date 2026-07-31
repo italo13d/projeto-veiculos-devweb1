@@ -1,135 +1,171 @@
-/*
- * busca.js
- * Lógica da página principal (index.html): carrega os veículos,
- * popula os selects de marca/modelo/cidade dinamicamente e filtra
- * os cards exibidos conforme a seleção do usuário.
- */
+document.addEventListener('DOMContentLoaded', () => {
+    carregarMarcas();
+    executarBusca();
 
-let TODOS_VEICULOS = [];
-
-document.addEventListener('DOMContentLoaded', async () => {
-    await inicializarDados();
-    TODOS_VEICULOS = getVeiculos();
-
-    popularSelectMarcas();
-    renderizarCards(TODOS_VEICULOS);
-
-    document.getElementById('marca').addEventListener('change', () => {
-        popularSelectModelos();
-        popularSelectCidades();
-        aplicarFiltro();
+    document.getElementById('marca').addEventListener('change', async () => {
+        await carregarModelos();
+        await carregarCidades();
+        executarBusca();
     });
-    document.getElementById('modelo').addEventListener('change', () => {
-        popularSelectCidades();
-        aplicarFiltro();
+
+    document.getElementById('modelo').addEventListener('change', async () => {
+        await carregarCidades();
+        executarBusca();
     });
-    document.getElementById('cidade').addEventListener('change', aplicarFiltro);
-    document.getElementById('btn-buscar').addEventListener('click', aplicarFiltro);
+
+    document.getElementById('cidade').addEventListener('change', executarBusca);
+    document.getElementById('btn-buscar').addEventListener('click', executarBusca);
 });
 
-// Preenche o select de marcas com valores únicos, sem duplicar
-function popularSelectMarcas() {
+// Carrega a lista de marcas disponíveis
+async function carregarMarcas() {
     const select = document.getElementById('marca');
-    const marcas = [...new Set(TODOS_VEICULOS.map(v => v.marca))].sort();
-
     select.innerHTML = '<option value="">Todas</option>';
-    marcas.forEach(marca => {
-        const opcao = document.createElement('option');
-        opcao.value = marca;
-        opcao.textContent = marca;
-        select.appendChild(opcao);
-    });
-}
 
-// Preenche o select de modelos considerando apenas a marca selecionada
-function popularSelectModelos() {
-    const marcaSelecionada = document.getElementById('marca').value;
-    const selectModelo = document.getElementById('modelo');
+    try {
+        const resposta = await fetch(CAMINHO_BASE + 'php/api/marcas.php');
+        const res = await resposta.json();
 
-    const veiculosDaMarca = marcaSelecionada
-        ? TODOS_VEICULOS.filter(v => v.marca === marcaSelecionada)
-        : TODOS_VEICULOS;
-
-    const modelos = [...new Set(veiculosDaMarca.map(v => v.modelo))].sort();
-
-    selectModelo.innerHTML = '<option value="">Todos</option>';
-    modelos.forEach(modelo => {
-        const opcao = document.createElement('option');
-        opcao.value = modelo;
-        opcao.textContent = modelo;
-        selectModelo.appendChild(opcao);
-    });
-}
-
-// Preenche o select de cidades considerando marca e modelo já selecionados
-function popularSelectCidades() {
-    const marcaSelecionada = document.getElementById('marca').value;
-    const modeloSelecionado = document.getElementById('modelo').value;
-    const selectCidade = document.getElementById('cidade');
-
-    let veiculosFiltrados = TODOS_VEICULOS;
-    if (marcaSelecionada) {
-        veiculosFiltrados = veiculosFiltrados.filter(v => v.marca === marcaSelecionada);
+        if (res.sucesso && Array.isArray(res.marcas)) {
+            res.marcas.forEach(marca => {
+                const opcao = document.createElement('option');
+                opcao.value = marca;
+                opcao.textContent = marca;
+                select.appendChild(opcao);
+            });
+        }
+    } catch (e) {
+        console.error('Erro ao carregar marcas:', e);
     }
-    if (modeloSelecionado) {
-        veiculosFiltrados = veiculosFiltrados.filter(v => v.modelo === modeloSelecionado);
-    }
-
-    const cidades = [...new Set(veiculosFiltrados.map(v => v.cidade))].sort();
-
-    selectCidade.innerHTML = '<option value="">Todas</option>';
-    cidades.forEach(cidade => {
-        const opcao = document.createElement('option');
-        opcao.value = cidade;
-        opcao.textContent = cidade;
-        selectCidade.appendChild(opcao);
-    });
 }
 
-// Aplica o filtro escolhido e renderiza os últimos 20 anúncios correspondentes
-function aplicarFiltro() {
+// Carrega a lista de modelos baseada na marca selecionada
+async function carregarModelos() {
+    const marca = document.getElementById('marca').value;
+    const select = document.getElementById('modelo');
+    select.innerHTML = '<option value="">Todos</option>';
+
+    try {
+        const url = CAMINHO_BASE + 'php/api/modelos.php' + (marca ? '?marca=' + encodeURIComponent(marca) : '');
+        const resposta = await fetch(url);
+        const res = await resposta.json();
+
+        if (res.sucesso && Array.isArray(res.modelos)) {
+            res.modelos.forEach(modelo => {
+                const opcao = document.createElement('option');
+                opcao.value = modelo;
+                opcao.textContent = modelo;
+                select.appendChild(opcao);
+            });
+        }
+    } catch (e) {
+        console.error('Erro ao carregar modelos:', e);
+    }
+}
+
+// Carrega a lista de cidades baseada na marca e modelo selecionados
+async function carregarCidades() {
+    const marca = document.getElementById('marca').value;
+    const modelo = document.getElementById('modelo').value;
+    const select = document.getElementById('cidade');
+    select.innerHTML = '<option value="">Todas</option>';
+
+    try {
+        const params = new URLSearchParams();
+        if (marca) params.append('marca', marca);
+        if (modelo) params.append('modelo', modelo);
+
+        const url = CAMINHO_BASE + 'php/api/cidades.php?' + params.toString();
+        const resposta = await fetch(url);
+        const res = await resposta.json();
+
+        if (res.sucesso && Array.isArray(res.cidades)) {
+            res.cidades.forEach(cidade => {
+                const opcao = document.createElement('option');
+                opcao.value = cidade;
+                opcao.textContent = cidade;
+                select.appendChild(opcao);
+            });
+        }
+    } catch (e) {
+        console.error('Erro ao carregar cidades:', e);
+    }
+}
+
+// Executa a requisição de busca via AJAX para a API PHP
+async function executarBusca() {
     const marca = document.getElementById('marca').value;
     const modelo = document.getElementById('modelo').value;
     const cidade = document.getElementById('cidade').value;
 
-    let resultado = TODOS_VEICULOS;
-    if (marca) resultado = resultado.filter(v => v.marca === marca);
-    if (modelo) resultado = resultado.filter(v => v.modelo === modelo);
-    if (cidade) resultado = resultado.filter(v => v.cidade === cidade);
+    const params = new URLSearchParams();
+    if (marca) params.append('marca', marca);
+    if (modelo) params.append('modelo', modelo);
+    if (cidade) params.append('cidade', cidade);
 
-    // Ordena do mais recente para o mais antigo e limita a 20 resultados
-    resultado = resultado
-        .slice()
-        .sort((a, b) => new Date(b.dataHora) - new Date(a.dataHora))
-        .slice(0, 20);
+    try {
+        const resposta = await fetch(CAMINHO_BASE + 'php/api/busca.php?' + params.toString());
+        const res = await resposta.json();
 
-    renderizarCards(resultado);
+        if (res.sucesso) {
+            renderizarCards(res.anuncios);
+        } else {
+            console.error('Erro na busca:', res.erro);
+            renderizarCards([]);
+        }
+    } catch (e) {
+        console.error('Erro na requisição de busca:', e);
+        renderizarCards([]);
+    }
 }
 
-// Constrói e insere os cards de anúncio na tela
+// Renderiza a lista de cards de veículos na tela (prevenindo XSS via textContent)
 function renderizarCards(lista) {
     const container = document.getElementById('container-cards');
     const mensagemVazio = document.getElementById('mensagem-vazio');
     container.innerHTML = '';
 
-    if (lista.length === 0) {
+    if (!lista || lista.length === 0) {
         mensagemVazio.style.display = 'block';
         return;
     }
     mensagemVazio.style.display = 'none';
 
     lista.forEach(veiculo => {
-        const card = document.createElement('article');
-        card.className = 'card-anuncio';
-        card.innerHTML = `
-            <img src="${veiculo.foto}" alt="${veiculo.marca} ${veiculo.modelo}">
-            <div class="info">
-                <h3>${veiculo.marca} ${veiculo.modelo} ${veiculo.ano}</h3>
-                <span class="local">${veiculo.cidade} - ${veiculo.estado}</span>
-                <span class="preco">R$ ${veiculo.valor.toLocaleString('pt-BR')}</span>
-            </div>
-            <a href="veiculo-detalhe.html?id=${veiculo.id}" class="btn-detalhe">Ver detalhes</a>
-        `;
-        container.appendChild(card);
+        const article = document.createElement('article');
+        article.className = 'card-anuncio';
+
+        const img = document.createElement('img');
+        img.src = CAMINHO_BASE + veiculo.foto;
+        img.alt = `${veiculo.marca} ${veiculo.modelo}`;
+
+        const divInfo = document.createElement('div');
+        divInfo.className = 'info';
+
+        const h3 = document.createElement('h3');
+        h3.textContent = `${veiculo.marca} ${veiculo.modelo} ${veiculo.ano}`;
+
+        const spanLocal = document.createElement('span');
+        spanLocal.className = 'local';
+        spanLocal.textContent = `${veiculo.cidade} - ${veiculo.estado}`;
+
+        const spanPreco = document.createElement('span');
+        spanPreco.className = 'preco';
+        spanPreco.textContent = `R$ ${parseFloat(veiculo.valor).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+
+        divInfo.appendChild(h3);
+        divInfo.appendChild(spanLocal);
+        divInfo.appendChild(spanPreco);
+
+        const linkDetalhe = document.createElement('a');
+        linkDetalhe.href = `veiculo-detalhe.html?id=${veiculo.id}`;
+        linkDetalhe.className = 'btn-detalhe';
+        linkDetalhe.textContent = 'Ver detalhes';
+
+        article.appendChild(img);
+        article.appendChild(divInfo);
+        article.appendChild(linkDetalhe);
+
+        container.appendChild(article);
     });
 }

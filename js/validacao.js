@@ -1,9 +1,3 @@
-/*
- * validacao.js
- * Funções genéricas de validação e exibição de erro, reutilizadas
- * em todos os formulários do site.
- */
-
 function validarEmail(email) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }

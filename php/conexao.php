@@ -1,0 +1,33 @@
+<?php
+class Conexao {
+    private static ?PDO $instance = null;
+
+    public static function getConexao(): PDO {
+        if (self::$instance === null) {
+            $host = '127.0.0.1';
+            $db   = 'autoponto';
+            $user = 'root';
+            $pass = '';
+            $charset = 'utf8mb4';
+
+            $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
+            $options = [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_EMULATE_PREPARES   => false,
+            ];
+
+            try {
+                self::$instance = new PDO($dsn, $user, $pass, $options);
+            } catch (PDOException $e) {
+                // Em caso de falha de conexão no ambiente local, retorna erro formatado em JSON
+                header('Content-Type: application/json; charset=utf-8');
+                http_response_code(500);
+                echo json_encode(['sucesso' => false, 'erro' => 'Falha de conexão com o Banco de Dados: ' . $e->getMessage()]);
+                exit;
+            }
+        }
+
+        return self::$instance;
+    }
+}

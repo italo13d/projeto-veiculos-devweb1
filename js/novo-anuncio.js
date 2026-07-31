@@ -1,22 +1,18 @@
-/*
- * novo-anuncio.js
- * Protege a página, valida o formulário de criação de anúncio e
- * salva o novo veículo no localStorage vinculado ao usuário logado.
- */
-
 document.addEventListener('DOMContentLoaded', async () => {
-    await inicializarDados();
-    protegerPagina();
+    await protegerPagina();
 
-    document.getElementById('link-logoff').addEventListener('click', (evento) => {
-        evento.preventDefault();
-        fazerLogoff();
-    });
+    const btnLogoff = document.getElementById('link-logoff');
+    if (btnLogoff) {
+        btnLogoff.addEventListener('click', (evento) => {
+            evento.preventDefault();
+            fazerLogoff();
+        });
+    }
 
     document.getElementById('form-novo-anuncio').addEventListener('submit', processarNovoAnuncio);
 });
 
-function processarNovoAnuncio(evento) {
+async function processarNovoAnuncio(evento) {
     evento.preventDefault();
 
     const marca = document.getElementById('marca').value;
@@ -43,7 +39,7 @@ function processarNovoAnuncio(evento) {
     if (!campoPreenchido(cidade)) { mostrarErro('cidade', 'Informe a cidade.'); valido = false; } else limparErro('cidade');
 
     if (inputFotos.files.length < 3) {
-        mostrarErro('fotos', 'Selecione no mínimo 3 fotos.');
+        mostrarErro('fotos', 'Selecione no mínimo 3 fotos do veículo.');
         valido = false;
     } else {
         limparErro('fotos');
@@ -51,38 +47,39 @@ function processarNovoAnuncio(evento) {
 
     if (!valido) return;
 
-    // Converte a primeira foto selecionada em base64 para simular o
-    // armazenamento da imagem (o envio/armazenamento real de arquivos
-    // no servidor só será implementado na etapa com PHP/MySQL).
-    const leitor = new FileReader();
-    leitor.onload = () => {
-        salvarNovoAnuncio({
-            marca: marca.trim(),
-            modelo: modelo.trim(),
-            ano: parseInt(ano, 10),
-            cor: cor.trim(),
-            km: parseInt(km, 10),
-            descricao: descricao.trim(),
-            valor: parseFloat(valor),
-            estado: estado,
-            cidade: cidade.trim(),
-            foto: leitor.result
+    const mensagemEnvio = document.getElementById('mensagem-envio');
+    mensagemEnvio.innerHTML = '<p class="mensagem-sucesso">Enviando fotos e cadastrando anúncio...</p>';
+
+    const formData = new FormData();
+    formData.append('marca', marca.trim());
+    formData.append('modelo', modelo.trim());
+    formData.append('ano', ano);
+    formData.append('cor', cor.trim());
+    formData.append('km', km);
+    formData.append('descricao', descricao.trim());
+    formData.append('valor', valor);
+    formData.append('estado', estado);
+    formData.append('cidade', cidade.trim());
+
+    for (let i = 0; i < inputFotos.files.length; i++) {
+        formData.append('fotos[]', inputFotos.files[i]);
+    }
+
+    try {
+        const resposta = await fetch(CAMINHO_BASE + 'php/api/novo-anuncio.php', {
+            method: 'POST',
+            body: formData
         });
-    };
-    leitor.readAsDataURL(inputFotos.files[0]);
-}
 
-function salvarNovoAnuncio(dados) {
-    const usuario = usuarioLogado();
-    const veiculos = getVeiculos();
+        const res = await resposta.json();
 
-    veiculos.push({
-        id: proximoId(veiculos),
-        ...dados,
-        idAnunciante: usuario.id,
-        dataHora: new Date().toISOString()
-    });
-    salvarVeiculos(veiculos);
-
-    window.location.href = 'meus-anuncios.html';
+        if (res.sucesso) {
+            window.location.href = 'meus-anuncios.html';
+        } else {
+            mensagemEnvio.innerHTML = `<p class="mensagem-erro-login">${res.erro || 'Erro ao cadastrar anúncio.'}</p>`;
+        }
+    } catch (e) {
+        console.error('Erro ao cadastrar novo anúncio:', e);
+        mensagemEnvio.innerHTML = '<p class="mensagem-erro-login">Erro ao se comunicar com o servidor.</p>';
+    }
 }
